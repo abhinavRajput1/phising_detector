@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing Link Scanner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading {
+            animation: pulse 1.5s infinite;
+        }
+        .risk-high {
+            background-color: rgba(220, 38, 38, 0.1);
+            border-left: 4px solid #dc2626;
+        }
+        .risk-medium {
+            background-color: rgba(234, 179, 8, 0.1);
+            border-left: 4px solid #eab308;
+        }
+        .risk-low {
+            background-color: rgba(34, 197, 94, 0.1);
+            border-left: 4px solid #22c55e;
+        }
+        .risk-neutral {
+            background-color: rgba(209, 213, 219, 0.1);
+            border-left: 4px solid #d1d5db;
+        }
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex justify-between items-center">
+            <div class="flex items-center">
+                <div class="w-10 h-10 mr-3 bg-blue-600 rounded-full flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                </div>
+                <h1 class="text-xl font-bold text-gray-800">PhishGuard Scanner</h1>
+            </div>
+            <nav class="hidden md:block">
+                <ul class="flex space-x-6">
+                    <li><a href="#" class="text-gray-500 hover:text-gray-800">Home</a></li>
+                    <li><a href="#" class="text-gray-500 hover:text-gray-800">About</a></li>
+                    <li><a href="#" class="text-gray-500 hover:text-gray-800">Security Tips</a></li>
+                    <li><a href="#" class="text-gray-500 hover:text-gray-800">Contact</a></li>
+                </ul>
+            </nav>
+            <button class="md:hidden text-gray-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+            <h2 class="text-3xl font-bold text-gray-800 mb-4">Check URL for Phishing</h2>
+            <p class="text-lg text-gray-600 max-w-3xl mx-auto">Enter any suspicious URL below to scan for phishing attempts, malware, and other security threats.</p>
+        </div>
+
+        <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-md overflow-hidden p-6 mb-12">
+            <div class="flex flex-col md:flex-row gap-4">
+                <input type="url" id="url-input" placeholder="Enter URL to scan (e.g. https://example.com)" class="flex-grow px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" required>
+                <button id="scan-btn" class="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                    </svg>
+                    Scan URL
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mt-2">By using this service, you agree to our Terms of Service. We don't store your scanned URLs.</p>
+        </div>
+
+        <div id="results" class="hidden max-w-3xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden mb-8">
+                <div class="p-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Scan Results</h3>
+                    
+                    <div class="flex items-center mb-6">
+                        <div id="risk-icon" class="w-12 h-12 rounded-full flex items-center justify-center mr-4">
+                            <!-- Icon will be dynamically inserted here -->
+                        </div>
+                        <div>
+                            <h4 id="risk-title" class="text-lg font-medium"></h4>
+                            <p id="risk-description" class="text-gray-600"></p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="p-4 rounded-lg border">
+                            <p class="text-sm text-gray-500 mb-1">Domain Age</p>
+                            <p id="domain-age" class="font-medium">-</p>
+                        </div>
+                        <div class="p-4 rounded-lg border">
+                            <p class="text-sm text-gray-500 mb-1">SSL Certificate</p>
+                            <p id="ssl-cert" class="font-medium">-</p>
+                        </div>
+                        <div class="p-4 rounded-lg border">
+                            <p class="text-sm text-gray-500 mb-1">Blacklist Status</p>
+                            <p id="blacklist" class="font-medium">-</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <p class="text-sm text-gray-500 mb-2">URL Structure Analysis</p>
+                        <div id="url-structure" class="space-y-3">
+                            <!-- Dynamic content will be inserted here -->
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <p class="text-sm text-gray-500 mb-2">Domain Information</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm">Registered To:</p>
+                                <p id="registrant" class="font-medium">-</p>
+                            </div>
+                            <div>
+                                <p class="text-sm">Hosting Provider:</p>
+                                <p id="hosting" class="font-medium">-</p>
+                            </div>
+                            <div>
+                                <p class="text-sm">Location:</p>
+                                <p id="location" class="font-medium">-</p>
+                            </div>
+                            <div>
+                                <p class="text-sm">IP Address:</p>
+                                <p id="ip" class="font-medium">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md overflow-hidden mb-12">
+                <div class="p-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Recommendations</h3>
+                    <div id="recommendations" class="space-y-4">
+                        <!-- Dynamic content will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="loader" class="hidden max-w-3xl mx-auto text-center py-12">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
+            <h3 class="text-xl font-medium text-gray-700">Analyzing URL...</h3>
+            <p class="text-gray-500">This may take a few seconds</p>
+        </div>
+
+        <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-md overflow-hidden mb-12">
+            <div class="p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">Security Tips</h3>
+                <div class="space-y-6">
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <div class="w-10 h-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <h4 class="text-lg font-medium text-gray-800">Check for HTTPS</h4>
+                            <p class="mt-1 text-gray-600">Always look for "https://" and the padlock icon in your browser's address bar. These indicate a secure, encrypted connection.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <div class="w-10 h-10 flex items-center justify-center rounded-full bg-purple-100 text-purple-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <h4 class="text-lg font-medium text-gray-800">Verify the Domain Name</h4>
+                            <p class="mt-1 text-gray-600">Phishers often use domains that mimic legitimate ones with small changes (like "paypai.com" instead of "paypal.com"). Verify the domain carefully.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <div class="w-10 h-10 flex items-center justify-center rounded-full bg-green-100 text-green-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <h4 class="text-lg font-medium text-gray-800">Don't Trust Suspicious Links</h4>
+                            <p class="mt-1 text-gray-600">Never click on links in emails or messages that ask for personal information, even if they look legitimate. Go directly to the official website instead.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
+            <div class="p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">Recent Scans</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between p-3 rounded-lg risk-high">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mr-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="font-medium">paypai-login.com</p>
+                                <p class="text-sm text-gray-500">High Risk Phishing</p>
+                            </div>
+                        </div>
+                        <a href="#" class="text-blue-600 hover:text-blue-800 text-sm font-medium">View Details</a>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-lg risk-medium">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center mr-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="font-medium">netflix-support.help</p>
+                                <p class="text-sm text-gray-500">Suspicious Activity</p>
+                            </div>
+                        </div>
+                        <a href="#" class="text-blue-600 hover:text-blue-800 text-sm font-medium">View Details</a>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-lg risk-low">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 rounded-full bg-green-100 text-green-600 flex items-center justify-center mr-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="font-medium">amazon.com</p>
+                                <p class="text-sm text-gray-500">Verified Safe</p>
+                            </div>
+                        </div>
+                        <a href="#" class="text-blue-600 hover:text-blue-800 text-sm font-medium">View Details</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-gray-800 text-white mt-24">
+        <div class="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">PhishGuard</h4>
+                    <p class="text-gray-400">Protecting users from online phishing attacks and security threats since 2023.</p>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">Resources</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">Phishing Examples</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Security Whitepapers</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">API Documentation</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">Company</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">About Us</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Careers</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Press</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">Connect</h4>
+                    <div class="flex space-x-4">
+                        <a href="#" class="text-gray-400 hover:text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z" />
+                            </svg>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                            </svg>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">
+                <p>© 2023 PhishGuard Scanner. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const scanBtn = document.getElementById('scan-btn');
+            const urlInput = document.getElementById('url-input');
+            const loader = document.getElementById('loader');
+            const results = document.getElementById('results');
+            
+            scanBtn.addEventListener('click', scanUrl);
+            urlInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    scanUrl();
+                }
+            });
+
+            function scanUrl() {
+                const url = urlInput.value.trim();
+                
+                if (!url) {
+                    alert('Please enter a URL to scan');
+                    return;
+                }
+                
+                if (!isValidUrl(url)) {
+                    alert('Please enter a valid URL (e.g. https://example.com)');
+                    return;
+                }
+                
+                // Show loader and hide previous results
+                loader.classList.remove('hidden');
+                results.classList.add('hidden');
+                
+                // Simulate scanning with timeout
+                setTimeout(() => {
+                    processScan(url);
+                }, 2000);
+            }
+            
+            function isValidUrl(string) {
+                try {
+                    new URL(string);
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            }
+            
+            function processScan(url) {
+                loader.classList.add('hidden');
+                results.classList.remove('hidden');
+                
+                const urlObj = new URL(url);
+                const domain = urlObj.hostname;
+                
+                // Risk assessment (simulated)
+                const isHighRisk = Math.random() < 0.2;
+                const isMediumRisk = !isHighRisk && Math.random() < 0.4;
+                const isLowRisk = !isHighRisk && !isMediumRisk && Math.random() < 0.7;
+                
+                let riskLevel, riskTitle, riskDescription, riskClass, riskIcon;
+                
+                if (isHighRisk) {
+                    riskLevel = 'High Risk';
+                    riskTitle = 'Phishing Detected!';
+                    riskDescription = 'This URL shows strong signs of being a phishing attempt. Do not enter any personal information.';
+                    riskClass = 'risk-high';
+                    riskIcon = `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>`;
+                } else if (isMediumRisk) {
+                    riskLevel = 'Medium Risk';
+                    riskTitle = 'Suspicious Activity Detected';
+                    riskDescription = 'This URL shows some suspicious characteristics. Proceed with caution.';
+                    riskClass = 'risk-medium';
+                    riskIcon = `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>`;
+                } else if (isLowRisk) {
+                    riskLevel = 'Low Risk';
+                    riskTitle = 'Potential Minor Issues';
+                    riskDescription = 'This URL appears mostly safe but shows some minor issues you should be aware of.';
+                    riskClass = 'risk-low';
+                    riskIcon = `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>`;
+                } else {
+                    riskLevel = 'No Risk Detected';
+                    riskTitle = 'URL Appears Safe';
+                    riskDescription = 'Our scan didn\'t detect any phishing indicators for this URL.';
+                    riskClass = 'risk-neutral';
+                    riskIcon = `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>`;
+                }
+                
+                // Update risk assessment display
+                const riskIconElement = document.getElementById('risk-icon');
+                riskIconElement.innerHTML = riskIcon;
+                const bgColorClass =
+                    riskClass === 'risk-high' ? 'bg-red-50' :
+                    riskClass === 'risk-medium' ? 'bg-yellow-50' :
+                    riskClass === 'risk-low' ? 'bg-green-50' :
+                    'bg-gray-50';
+                riskIconElement.className = `w-12 h-12 rounded-full flex items-center justify-center mr-4 ${bgColorClass}`;
+                
+                document.getElementById('risk-title').textContent = riskTitle;
+                document.getElementById('risk-description').textContent = riskDescription;
+                
+                // Update domain info
+                document.getElementById('domain-age').textContent = Math.floor(Math.random() * 10) + 1 + (Math.random() < 0.3 ? ' years' : ' days');
+                document.getElementById('ssl-cert').textContent = urlObj.protocol === 'https:' ? 'Valid (HTTPS)' : 'Missing (HTTP)';
+                document.getElementById('blacklist').textContent = isHighRisk ? 'Reported' : 'Not Reported';
+                
+                // Update registrant info
+                const fakeCompanies = ['Digital Ocean', 'Amazon Web Services', 'GoDaddy', 'Namecheap', 'Google Cloud'];
+                const fakeCountries = ['United States', 'Panama', 'Iceland', 'Singapore', 'Germany'];
+                document.getElementById('registrant').textContent = domain.includes('.') ? domain.substring(0, domain.indexOf('.')) + ' Inc.' : domain + ' LLC';
+                document.getElementById('hosting').textContent = fakeCompanies[Math.floor(Math.random() * fakeCompanies.length)];
+                document.getElementById('location').textContent = fakeCountries[Math.floor(Math.random() * fakeCountries.length)];
+                document.getElementById('ip').textContent = `${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+                
+                // URL structure analysis
+                const urlStructureElement = document.getElementById('url-structure');
+                urlStructureElement.innerHTML = '';
+                
+                const addUrlAnalysis = (text, isRisk) => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-start';
+                    
+                    const icon = document.createElement('div');
+                    icon.className = 'flex-shrink-0 mr-3';
+                    icon.innerHTML = isRisk ? 
+                        `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>` :
+                        `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>`;
+                    
+                    div.appendChild(icon);
+                    
+                    const textElement = document.createElement('p');
+                    textElement.className = 'text-sm';
+                    textElement.textContent = text;
+                    div.appendChild(textElement);
+                    
+                    urlStructureElement.appendChild(div);
+                };
+                
+                if (url.length > 50) {
+                    addUrlAnalysis(`Long URL (${url.length} characters) which may hide the real destination`, true);
+                }
+                
+                if (domain.includes('-')) {
+                    addUrlAnalysis('Domain contains hyphens, which is common in phishing attempts', true);
+                }
+                
+                if (domain.split('.').length > 2) {
+                    addUrlAnalysis('Domain has multiple subdomains, which can be used to mimic legitimate sites', true);
+                }
+                
+                if (urlObj.protocol === 'https:') {
+                    addUrlAnalysis('URL uses HTTPS (secure connection)', false);
+                } else {
+                    addUrlAnalysis('URL uses HTTP (insecure connection)', true);
+                }
+                
+                if (urlObj.pathname.includes('login') || urlObj.pathname.includes('signin')) {
+                    addUrlAnalysis('URL contains login/signin path - be particularly cautious with credential input', true);
+                }
+                
+                // Recommendations
+                const recommendationsElement = document.getElementById('recommendations');
+                recommendationsElement.innerHTML = '';
+                
+                const recommendations = [];
+                
+                if (isHighRisk) {
+                    recommendations.push({
+                        icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
+                        text: 'Do not visit this website or enter any personal information.'
+                    });
+                    recommendations.push({
+                        icon: 'M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6',
+                        text: 'If you received this link in an email or message, report it to the sender\'s abuse department.'
+                    });
+                } else if (isMediumRisk) {
+                    recommendations.push({
+                        icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
+                        text: 'Exercise caution when visiting this website.'
+                    });
+                    recommendations.push({
+                        icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z',
+                        text: 'Verify the website through official channels before entering credentials.'
+                    });
+                }
+                
+                recommendations.push({
+                    icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+                    text: 'Enable two-factor authentication on all important accounts.'
+                });
+                
+                recommendations.push({
+                    icon: 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z',
+                    text: 'Check for misspellings in the domain name which might indicate a phishing attempt.'
+                });
+                
+                recommendations.forEach(rec => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-start';
+                    
+                    const icon = document.createElement('div');
+                    icon.className = 'flex-shrink-0 mr-3';
+                    icon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${rec.icon}" />
+                    </svg>`;
+                    
+                    div.appendChild(icon);
+                    
+                    const textElement = document.createElement('p');
+                    textElement.className = 'text-gray-700';
+                    textElement.textContent = rec.text;
+                    div.appendChild(textElement);
+                    
+                    recommendationsElement.appendChild(div);
+                });
+                
+                // Scroll to results
+                results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    </script>
+</body>
+</html>
+
